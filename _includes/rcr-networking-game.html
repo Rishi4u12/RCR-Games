@@ -1,0 +1,658 @@
+
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Protocol Maze - Cat & Mr. M</title>
+    <style>
+        * {
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        body {
+            font-family: 'Courier New', 'Fira Code', monospace;
+            text-align: center;
+            background: #0a0a2a;
+            color: white;
+            margin: 0;
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+        .game-container {
+            padding: 20px;
+        }
+        canvas {
+            background: #1a1a2a;
+            border: 3px solid #4ecdc4;
+            box-shadow: 0 0 25px rgba(78,205,196,0.4);
+            border-radius: 8px;
+        }
+        .info-panel {
+            margin: 15px auto;
+            padding: 12px 20px;
+            background: #16213e;
+            border-radius: 12px;
+            width: 700px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 20px;
+            flex-wrap: wrap;
+            border: 1px solid #2a3f5e;
+        }
+        .stat {
+            background: #0f3460;
+            padding: 6px 14px;
+            border-radius: 20px;
+            font-weight: bold;
+        }
+        .affection {
+            color: #f9ca24;
+            font-size: 18px;
+        }
+        .score {
+            color: #4ecdc4;
+            font-size: 18px;
+        }
+        .layer {
+            color: #e94560;
+        }
+        .affection-bar-container {
+            width: 180px;
+            height: 12px;
+            background: #2a2a4a;
+            border-radius: 6px;
+            overflow: hidden;
+        }
+        .affection-bar-fill {
+            width: 0%;
+            height: 100%;
+            background: #f9ca24;
+            border-radius: 6px;
+            transition: width 0.3s ease;
+        }
+        .dialog {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: #0f172a;
+            border: 2px solid #4ecdc4;
+            border-radius: 20px;
+            padding: 20px;
+            width: 500px;
+            max-width: 85vw;
+            z-index: 100;
+            box-shadow: 0 0 40px rgba(0,0,0,0.8);
+            backdrop-filter: blur(4px);
+        }
+        .dialog h3 {
+            margin-top: 0;
+            color: #f9ca24;
+        }
+        .dialog button {
+            background: #e94560;
+            color: white;
+            border: none;
+            padding: 8px 16px;
+            margin: 8px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-family: monospace;
+            font-weight: bold;
+        }
+        .dialog button:hover {
+            background: #ff6b6b;
+            transform: scale(1.02);
+        }
+        .hidden {
+            display: none;
+        }
+        .osi-card {
+            background: #1e3a5f;
+            padding: 10px;
+            margin-top: 15px;
+            border-radius: 10px;
+            font-size: 12px;
+            text-align: left;
+            border-left: 4px solid #4ecdc4;
+        }
+        .packet-status {
+            background: #0a0f1f;
+            padding: 10px;
+            font-family: monospace;
+            font-size: 11px;
+            text-align: left;
+            border-radius: 8px;
+            margin-top: 10px;
+        }
+        .controls-tip {
+            font-size: 12px;
+            background: #0f3460;
+            padding: 6px 12px;
+            border-radius: 20px;
+            display: inline-block;
+        }
+        button {
+            background: #4ecdc4;
+            border: none;
+            padding: 6px 12px;
+            border-radius: 8px;
+            font-family: monospace;
+            font-weight: bold;
+            cursor: pointer;
+        }
+        button:hover {
+            background: #6de5dc;
+        }
+    </style>
+</head>
+<body>
+<div class="game-container">
+    <h1>🐱 PROTOCOL MAZE 🧙</h1>
+    <p style="margin:0 0 8px 0">TCP/IP Layer 5 vs OSI 7 | MTU Challenge | Real Deployment</p>
+
+    <div class="info-panel">
+        <div class="stat">⭐ SCORE: <span id="score">0</span></div>
+        <div class="stat">❤️ CAT TRUST: <span id="affection">0</span></div>
+        <div class="affinity-bar-container">
+            <div id="affectionFill" class="affection-bar-fill"></div>
+        </div>
+        <div class="stat">📍 FLOOR <span id="currentLayer">1</span> / 5</div>
+    </div>
+
+    <canvas id="gameCanvas" width="700" height="450"></canvas>
+
+    <div class="info-panel" style="justify-content: center; gap: 15px; margin-top: 12px;">
+        <span class="controls-tip">🎮 WASD to move</span>
+        <span class="controls-tip">🐱 Stand next to cat → press [E] to talk</span>
+        <span class="controls-tip">👨‍🏫 Mr. M chases you! Don't get caught!</span>
+    </div>
+
+    <!-- Question Dialog -->
+    <div id="questionDialog" class="dialog hidden">
+        <h3>🐱 GitHub Cat <span style="font-size:14px">(Protocol Guardian)</span></h3>
+        <p id="questionText"></p>
+        <div id="questionOptions"></div>
+        <div id="osiHint" class="osi-card">📚 TCP/IP vs OSI model comparison will appear here</div>
+        <div id="packetStatus" class="packet-status">📦 Packet status will be shown after answers</div>
+        <button id="closeDialogBtn" onclick="closeDialog()">🔒 Close</button>
+    </div>
+
+    <!-- Caught Dialog -->
+    <div id="caughtDialog" class="dialog hidden">
+        <h3 style="color:#ff6b6b">👨‍🏫 MR. M CAUGHT YOU!</h3>
+        <p>-50 points. You return to the start. Stay alert!</p>
+        <button onclick="respawn()">⟳ CONTINUE</button>
+    </div>
+
+    <!-- Layer Complete / Next Level -->
+    <div id="nextLevelDialog" class="dialog hidden">
+        <h3>🎉 LEVEL CLEAR! 🎉</h3>
+        <p id="nextLevelMsg"></p>
+        <button id="nextLevelBtn" onclick="confirmNextLayer()">⬇️ DESCEND TO NEXT FLOOR</button>
+    </div>
+
+    <!-- Game Complete -->
+    <div id="completeDialog" class="dialog hidden">
+        <h3>🏆 VICTORY! PACKET DELIVERED! 🏆</h3>
+        <p id="finalStats"></p>
+        <button onclick="resetGame()">🔄 PLAY AGAIN</button>
+    </div>
+</div>
+
+<script>
+    // ========== GLOBALS ==========
+    const LAYERS = 5;
+    let currentLayer = 1;
+    let score = 0;
+    let affection = 0;
+    let dialogOpen = false;
+    let pendingNextLayer = false;
+    let gameCompleteFlag = false;
+    let gameActive = false;
+    
+    // Player & NPC positions (will be set per maze)
+    let player = { x: 1, y: 1 };
+    let catPos = { x: 1, y: 1 };
+    let mrMPos = { x: 1, y: 1 };
+    let currentMap = [];
+    
+    // Timer for Mr. M movement (chase every ~0.5s, catch within ~15 sec if standing still)
+    let chaseInterval = null;
+    
+    // ========== FIVE FIXED MAZES (12x9 grid, 0=wall, 1=path, 2=playerStart, 3=cat, 4=mrM) ==========
+    const MAZES = [
+        // FLOOR 1: Application Layer
+        {
+            name: "🌐 APPLICATION LAYER",
+            map: [
+                [0,0,0,0,0,0,0,0,0,0,0,0],
+                [0,2,1,1,1,0,1,1,1,1,1,0],
+                [0,1,0,0,1,0,1,0,0,0,1,0],
+                [0,1,0,3,1,1,1,0,4,0,1,0],
+                [0,1,0,0,1,0,1,0,1,0,1,0],
+                [0,1,1,1,1,1,1,1,1,1,1,0],
+                [0,0,0,0,0,0,0,0,0,0,0,0]
+            ],
+            q: {
+                text: "What is the correct API domain for your backend? (GitHub Pages → AWS EC2)",
+                options: ["localhost:8587", "flask.opencodingsociety.com", "github.io"],
+                correct: "flask.opencodingsociety.com",
+                affectionNeeded: 15,
+                hint: "Blog Nginx config: server_name flask.opencodingsociety.com"
+            },
+            osiCompare: "📖 TCP/IP Application Layer ←→ OSI Layers 7,6,5 (Application, Presentation, Session). HTTPS, HTTP, DNS live here. Your fetch() uses this layer.",
+            packetInfo: "📦 APP DATA: GET /api/users → + HTTP header (200B) → Application PDU ready."
+        },
+        // FLOOR 2: Transport Layer + MTU
+        {
+            name: "🚚 TRANSPORT LAYER (TCP/MTU)",
+            map: [
+                [0,0,0,0,0,0,0,0,0,0,0,0],
+                [0,1,1,1,1,1,1,0,1,1,1,0],
+                [0,1,0,0,1,0,1,0,4,0,1,0],
+                [0,1,0,3,1,1,1,1,1,1,1,0],
+                [0,1,0,0,1,0,1,0,0,0,1,0],
+                [0,2,1,1,1,1,1,1,1,1,1,0],
+                [0,0,0,0,0,0,0,0,0,0,0,0]
+            ],
+            q: {
+                text: "Ethernet MTU = 1500 bytes. IP header = 20B, TCP header = 20B. What's the max TCP segment data size?",
+                options: ["1500 bytes", "1460 bytes", "1480 bytes", "1400 bytes"],
+                correct: "1460 bytes",
+                affectionNeeded: 30,
+                hint: "MTU - IP header - TCP header = maximum data payload"
+            },
+            osiCompare: "📖 TCP/IP Transport Layer ←→ OSI Layer 4. Provides reliability, segmentation, port addressing. MTU 1500 → TCP payload 1460 bytes.",
+            packetInfo: "📦 TCP SEGMENT: Adds 20B header + seq/ack. Data 1460B max. If payload >1460 → fragmentation needed."
+        },
+        // FLOOR 3: Network Layer (IP)
+        {
+            name: "🌍 NETWORK LAYER (IP)",
+            map: [
+                [0,0,0,0,0,0,0,0,0,0,0,0],
+                [0,2,1,1,0,1,1,1,1,1,1,0],
+                [0,1,0,1,0,1,0,4,0,0,1,0],
+                [0,1,0,3,1,1,1,1,1,0,1,0],
+                [0,1,0,0,1,0,1,0,1,0,1,0],
+                [0,1,1,1,1,1,1,1,1,1,1,0],
+                [0,0,0,0,0,0,0,0,0,0,0,0]
+            ],
+            q: {
+                text: "What is the public IP of your AWS EC2 backend server? (from blog + Nginx config)",
+                options: ["192.168.1.1", "3.233.212.71", "185.199.110.153", "127.0.0.1"],
+                correct: "3.233.212.71",
+                affectionNeeded: 45,
+                hint: "Nginx config shows: DNS resolves to 3.233.212.71"
+            },
+            osiCompare: "📖 TCP/IP Network Layer ←→ OSI Layer 3. IP addressing, routing. Source IP (GitHub Pages) → Dest IP (3.233.212.71).",
+            packetInfo: "📦 IP PACKET: Adds 20B header (src/dst IP, TTL). Total size = TCP segment + 20B."
+        },
+        // FLOOR 4: Data Link Layer (Ethernet)
+        {
+            name: "🔗 DATA LINK LAYER",
+            map: [
+                [0,0,0,0,0,0,0,0,0,0,0,0],
+                [0,1,1,1,1,1,1,0,1,1,2,0],
+                [0,1,0,0,1,0,1,0,4,0,1,0],
+                [0,1,0,3,1,1,1,1,1,1,1,0],
+                [0,1,0,0,1,0,1,0,0,0,1,0],
+                [0,1,1,1,1,1,1,1,1,1,1,0],
+                [0,0,0,0,0,0,0,0,0,0,0,0]
+            ],
+            q: {
+                text: "What does the Data Link Layer encapsulate an IP packet into?",
+                options: ["TCP Segment", "Ethernet Frame", "HTTP Request", "UDP Datagram"],
+                correct: "Ethernet Frame",
+                affectionNeeded: 60,
+                hint: "Adds MAC addresses and CRC trailer (14B header + 4B tail)"
+            },
+            osiCompare: "📖 TCP/IP Network Interface (Link) ←→ OSI Layer 2. Ethernet frames, MAC addresses, ARP, CRC error checking.",
+            packetInfo: "📦 ETHERNET FRAME: Adds 14B header (MAC src/dst) + 4B CRC trailer. Total frame size = IP packet + 18B."
+        },
+        // FLOOR 5: Physical Layer
+        {
+            name: "⚡ PHYSICAL LAYER",
+            map: [
+                [0,0,0,0,0,0,0,0,0,0,0,0],
+                [0,1,1,1,0,1,1,1,1,1,2,0],
+                [0,1,0,1,0,1,0,0,4,0,1,0],
+                [0,1,0,3,1,1,1,1,1,0,1,0],
+                [0,1,0,0,1,0,1,0,0,0,1,0],
+                [0,1,1,1,1,1,1,1,1,1,1,0],
+                [0,0,0,0,0,0,0,0,0,0,0,0]
+            ],
+            q: {
+                text: "What kind of signals does the Physical Layer use to transmit bits?",
+                options: ["HTTP Packets", "Electrical/Optical/Radio signals", "Ethernet Frames", "IP Datagrams"],
+                correct: "Electrical/Optical/Radio signals",
+                affectionNeeded: 75,
+                hint: "Copper = electrical, Fiber = light, WiFi = radio waves"
+            },
+            osiCompare: "📖 TCP/IP Network Interface (Physical) ←→ OSI Layer 1. Bits → signals (voltage, light pulses, radio).",
+            packetInfo: "📦 BITSTREAM: 0s and 1s converted to physical signals. Transmission complete!"
+        }
+    ];
+    
+    // Helper: extract positions from map (2=player, 3=cat, 4=mrM) and convert to path tiles
+    function loadMaze(layerIndex) {
+        const raw = MAZES[layerIndex-1].map;
+        const newMap = raw.map(row => [...row]);
+        let start = null, cat = null, mrM = null;
+        for (let y = 0; y < newMap.length; y++) {
+            for (let x = 0; x < newMap[0].length; x++) {
+                if (newMap[y][x] === 2) { start = {x, y}; newMap[y][x] = 1; }
+                else if (newMap[y][x] === 3) { cat = {x, y}; newMap[y][x] = 1; }
+                else if (newMap[y][x] === 4) { mrM = {x, y}; newMap[y][x] = 1; }
+            }
+        }
+        if (!start) start = {x:1, y:1};
+        if (!cat) cat = {x:3, y:3};
+        if (!mrM) mrM = {x:8, y:3};
+        return { map: newMap, start, cat, mrM };
+    }
+    
+    function initLevel() {
+        if (chaseInterval) clearInterval(chaseInterval);
+        const levelData = loadMaze(currentLayer);
+        currentMap = levelData.map;
+        player = { ...levelData.start };
+        catPos = { ...levelData.cat };
+        mrMPos = { ...levelData.mrM };
+        dialogOpen = false;
+        pendingNextLayer = false;
+        gameActive = false;
+        document.getElementById('questionDialog').classList.add('hidden');
+        document.getElementById('caughtDialog').classList.add('hidden');
+        document.getElementById('nextLevelDialog').classList.add('hidden');
+        
+        drawMap();
+        updateUI();
+    }
+    
+    // Aggressive chase: Mr. M moves toward player Manhattan style
+function moveMrMChase() {
+    if (!currentMap) return;
+    
+    let path = findPathToPlayer(mrMPos, player);
+    
+    if (path.length > 1) {
+
+        let nextStep = path[1];
+        mrMPos = { x: nextStep.x, y: nextStep.y };
+    }
+}
+
+
+function findPathToPlayer(start, target) {
+    let queue = [{ x: start.x, y: start.y, path: [{ x: start.x, y: start.y }] }];
+    let visited = Array(currentMap.length).fill().map(() => Array(currentMap[0].length).fill(false));
+    visited[start.y][start.x] = true;
+    
+    let directions = [
+        { x: 0, y: -1 }, 
+        { x: 0, y: 1 }, 
+        { x: -1, y: 0 }, 
+        { x: 1, y: 0 }   
+    ];
+    
+    while (queue.length > 0) {
+        let current = queue.shift();
+        
+        if (current.x === target.x && current.y === target.y) {
+            return current.path;
+        }
+        
+        for (let dir of directions) {
+            let newX = current.x + dir.x;
+            let newY = current.y + dir.y;
+            
+            if (newY < 0 || newY >= currentMap.length || newX < 0 || newX >= currentMap[0].length) continue;
+            if (visited[newY][newX]) continue;
+            if (currentMap[newY][newX] === 0) continue;
+            if (newX === catPos.x && newY === catPos.y) continue;
+            
+            visited[newY][newX] = true;
+            queue.push({
+                x: newX,
+                y: newY,
+                path: [...current.path, { x: newX, y: newY }]
+            });
+        }
+    }
+    
+    return [];
+}
+    
+    function movePlayer(dx, dy) {
+        if (dialogOpen || gameCompleteFlag) return;
+            // Start Mr. M chase on first player movement
+    if (!gameActive && !chaseInterval) {
+        gameActive = true;
+        chaseInterval = setInterval(() => {
+            if (dialogOpen || gameCompleteFlag) return;
+            moveMrMChase();
+            drawMap();
+            if (player.x === mrMPos.x && player.y === mrMPos.y) {
+                caught();
+            }
+        }, 400);
+    }
+        const newX = player.x + dx;
+        const newY = player.y + dy;
+        if (currentMap[newY][newX] === 0) return;
+        player.x = newX;
+        player.y = newY;
+        
+        // check capture immediately after move
+        if (player.x === mrMPos.x && player.y === mrMPos.y) {
+            caught();
+        }
+        drawMap();
+        
+        // Check adjacency to cat (for E prompt)
+        const adjacent = (Math.abs(player.x - catPos.x) + Math.abs(player.y - catPos.y));
+        if (adjacent && !dialogOpen) {
+            // visual hint is drawn, but we don't auto-open
+        }
+    }
+    
+    function caught() {
+        if (dialogOpen) return;
+        score -= 50;
+        if (score < 0) score = 0;
+        updateUI();
+        document.getElementById('caughtDialog').classList.remove('hidden');
+        dialogOpen = true;
+        drawMap();
+    }
+    
+    function respawn() {
+        const levelData = loadMaze(currentLayer);
+        player = { ...levelData.start };
+        mrMPos = { ...levelData.mrM };
+        catPos = { ...levelData.cat };
+        dialogOpen = false;
+        gameActive = false;
+        document.getElementById('caughtDialog').classList.add('hidden');
+        drawMap();
+    }
+    
+function openDialog() {
+    if (dialogOpen || gameCompleteFlag) return;
+    // Check if standing ON the cat (overlap), not just adjacent
+    const onCat = (player.x === catPos.x && player.y === catPos.y);
+    if (!onCat) return;
+        
+        const mazeData = MAZES[currentLayer-1];
+        document.getElementById('questionText').innerHTML = mazeData.q.text;
+        let optsHtml = "";
+        mazeData.q.options.forEach(opt => {
+            optsHtml += `<button onclick="answerQuestion('${opt.replace(/'/g, "\\'")}')">${opt}</button>`;
+        });
+        document.getElementById('questionOptions').innerHTML = optsHtml;
+        document.getElementById('osiHint').innerHTML = `📚 TCP/IP vs OSI: ${mazeData.osiCompare}`;
+        document.getElementById('packetStatus').innerHTML = `📦 ${mazeData.packetInfo}<br>✨ Affection needed: ${mazeData.q.affectionNeeded} | Current trust: ${affection}`;
+        document.getElementById('questionDialog').classList.remove('hidden');
+        dialogOpen = true;
+    }
+    
+    function closeDialog() {
+        document.getElementById('questionDialog').classList.add('hidden');
+        dialogOpen = false;
+        drawMap();
+    }
+    
+    function answerQuestion(selected) {
+        const mazeData = MAZES[currentLayer-1];
+        const qData = mazeData.q;
+        if (selected === qData.correct) {
+            affection += 15;
+            score += 15;
+            updateUI();
+            document.getElementById('questionOptions').innerHTML = `<p style="color:#4ecdc4">✅ CORRECT! +15 pts, +15 Trust</p>`;
+            if (affection >= qData.affectionNeeded) {
+                document.getElementById('questionOptions').innerHTML += `<p style="color:#f9ca24">🎉 Cat trusts you! Ready for next floor 🎉</p>`;
+                document.getElementById('questionOptions').innerHTML += `<button onclick="prepareNextLayer()">🐱 ENTER NEXT LAYER</button>`;
+            } else {
+                setTimeout(() => closeDialog(), 1500);
+            }
+        } else {
+            score -= 8;
+            if (score < 0) score = 0;
+            updateUI();
+            document.getElementById('questionOptions').innerHTML = `<p style="color:#ff6b6b">❌ WRONG! Correct: ${qData.correct}. -8 points. Try again.</p>`;
+            setTimeout(() => closeDialog(), 1800);
+        }
+    }
+    
+    function prepareNextLayer() {
+        if (currentLayer < LAYERS) {
+            document.getElementById('nextLevelMsg').innerHTML = `You completed ${MAZES[currentLayer-1].name}. Proceed to ${MAZES[currentLayer].name}.<br>Your trust carries over!`;
+            document.getElementById('nextLevelDialog').classList.remove('hidden');
+            dialogOpen = true;
+            closeDialog(); // close question dialog
+        } else {
+            completeGame();
+        }
+    }
+    
+function confirmNextLayer() {
+    if (currentLayer < LAYERS) {
+        currentLayer++;
+        // affection = Math.max(0, affection - 5);  // ← OPTIONAL: COMMENT OUT if you don't want trust decay
+        
+        // Stop existing chase interval
+        if (chaseInterval) {
+            clearInterval(chaseInterval);
+            chaseInterval = null;
+        }
+        gameActive = false; 
+        
+        initLevel();
+        document.getElementById('nextLevelDialog').classList.add('hidden');
+        dialogOpen = false;
+        updateUI();
+    } else {
+        completeGame();
+    }
+}
+    
+    function completeGame() {
+        if (chaseInterval) clearInterval(chaseInterval);
+        gameCompleteFlag = true;
+        gameActive = false;
+        document.getElementById('finalStats').innerHTML = `Final Score: ${score} points<br>Cat Trust: ${affection}<br>All 5 layers conquered! Packet delivered from GitHub Pages → AWS EC2.`;
+        document.getElementById('completeDialog').classList.remove('hidden');
+        dialogOpen = true;
+        drawMap();
+    }
+    
+    function resetGame() {
+        gameCompleteFlag = false;
+        currentLayer = 1;
+        score = 0;
+        affection = 0;
+        if (chaseInterval) clearInterval(chaseInterval);
+        chaseInterval = null;
+        initLevel();
+        document.getElementById('completeDialog').classList.add('hidden');
+        dialogOpen = false;
+        updateUI();
+        drawMap();
+    }
+    
+    function updateUI() {
+        document.getElementById('score').innerText = score;
+        document.getElementById('affection').innerText = affection;
+        document.getElementById('currentLayer').innerText = currentLayer;
+        const needed = MAZES[currentLayer-1].q.affectionNeeded;
+        let percent = (affection / needed) * 100;
+        percent = Math.min(100, Math.max(0, percent));
+        document.getElementById('affectionFill').style.width = percent + "%";
+    }
+    
+    // DRAWING
+    function drawMap() {
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const cellW = canvas.width / currentMap[0].length;
+        const cellH = canvas.height / currentMap.length;
+        
+        for (let row = 0; row < currentMap.length; row++) {
+            for (let col = 0; col < currentMap[0].length; col++) {
+                let x = col * cellW;
+                let y = row * cellH;
+                if (currentMap[row][col] === 0) {
+                    ctx.fillStyle = '#0a0a2a';
+                    ctx.fillRect(x, y, cellW, cellH);
+                    ctx.strokeStyle = '#2a2a4a';
+                    ctx.strokeRect(x, y, cellW, cellH);
+                } else {
+                    ctx.fillStyle = '#16213e';
+                    ctx.fillRect(x, y, cellW, cellH);
+                    ctx.strokeStyle = '#2a3f5e';
+                    ctx.strokeRect(x, y, cellW, cellH);
+                }
+            }
+        }
+        
+        // Cat
+        ctx.font = `${Math.floor(cellW * 0.6)}px monospace`;
+        ctx.fillStyle = '#f9ca24';
+        ctx.fillText("🐱", catPos.x * cellW + cellW*0.2, catPos.y * cellH + cellH*0.8);
+        // Mr. M
+        ctx.fillStyle = '#ff6b6b';
+        ctx.fillText("👨‍🏫", mrMPos.x * cellW + cellW*0.2, mrMPos.y * cellH + cellH*0.8);
+        // Player
+        ctx.fillStyle = '#4ecdc4';
+        ctx.fillText("🧑‍🎓", player.x * cellW + cellW*0.2, player.y * cellH + cellH*0.8);
+        
+ // Hint if standing on cat (overlap)
+const onCat = (player.x === catPos.x && player.y === catPos.y);
+if (onCat && !dialogOpen && !gameCompleteFlag) {
+    ctx.font = "12px monospace";
+    ctx.fillStyle = "#f9ca24";
+    ctx.fillText("press [E]", player.x * cellW + 5, player.y * cellH - 5);
+}
+    }
+    
+    // Keyboard controls
+    document.addEventListener('keydown', (e) => {
+        if (dialogOpen) return;
+        const key = e.key.toLowerCase();
+        if (key === 'w') movePlayer(0, -1);
+        else if (key === 's') movePlayer(0, 1);
+        else if (key === 'a') movePlayer(-1, 0);
+        else if (key === 'd') movePlayer(1, 0);
+        else if (key === 'e') openDialog();
+        e.preventDefault();
+    });
+    
+    // Start game
+    initLevel();
+</script>
+</body>
+</html>
