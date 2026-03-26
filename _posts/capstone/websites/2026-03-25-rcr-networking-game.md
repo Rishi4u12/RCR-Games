@@ -3,7 +3,7 @@ toc: false
 layout: post
 title: rcr game
 description: A game
-permalink: /capstone/rcr-game/
+permalink: /rcr-networking-game/
 sticky_rank: 1
 ---
 
